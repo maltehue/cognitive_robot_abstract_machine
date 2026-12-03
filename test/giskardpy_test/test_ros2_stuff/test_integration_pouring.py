@@ -24,7 +24,7 @@ from giskardpy.motion_statechart.monitors.overwrite_state_monitors import (
 from giskardpy.motion_statechart.tasks.cartesian_tasks import CartesianPosition
 from giskardpy.motion_statechart.tasks.pouring import PouringTask
 from giskardpy.motion_statechart.weights import DefaultWeights
-from krrood_spatial_math.spatial_types import Point3
+from krrood_spatial_math.spatial_types import Point3Dimensional
 from semantic_digital_twin.datastructures.definitions import StaticJointState
 from semantic_digital_twin.datastructures.joint_state import JointState
 from semantic_digital_twin.robots.tracy import Tracy
@@ -134,7 +134,7 @@ def test_a_cup_the_client_filled_pours_to_its_goal_on_the_server(
     pouring_task = PouringTask(container=cup, goal_value=0.8, fill_level_tolerance=0.05)
     keep_position = CartesianPosition(
         kinematic_chain=KinematicChain(root=world.root, tip=left_tool_frame),
-        goal_point=Point3(reference_frame=left_tool_frame),
+        goal_point=Point3Dimensional(reference_frame=left_tool_frame),
         weight=DefaultWeights.WEIGHT_ABOVE_COLLISION_AVOIDANCE,
     )
 

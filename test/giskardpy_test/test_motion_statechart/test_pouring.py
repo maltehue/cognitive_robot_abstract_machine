@@ -29,9 +29,9 @@ from giskardpy.motion_statechart.tasks.pouring import (
 from giskardpy.motion_statechart.weights import DefaultWeights
 from giskardpy.qp.qp_controller_config import QPControllerConfig
 from krrood_spatial_math.spatial_types import (
-    HomogeneousTransformationMatrix,
-    Pose,
-    Vector3,
+    HomogeneousTransformationMatrix3Dimensional,
+    Pose3Dimensional,
+    Vector3Dimensional,
 )
 from semantic_digital_twin.datastructures.definitions import StaticJointState
 from semantic_digital_twin.datastructures.joint_state import JointState
@@ -135,7 +135,7 @@ class PouringSetup:
         :return: A body with the Jeroen cup mesh as geometry.
         """
         mesh = Mesh(
-            origin=HomogeneousTransformationMatrix.from_xyz_rpy(),
+            origin=HomogeneousTransformationMatrix3Dimensional.from_xyz_rpy(),
             filename=self.cup_mesh_path,
             scale=self.cup_mesh_scale,
         )
@@ -150,7 +150,7 @@ class PouringSetup:
         :param world: The world holding Tracy.
         :param left_tool_frame: Tracy's left tool frame.
         """
-        upright_pose = Pose.from_xyz_quaternion(
+        upright_pose = Pose3Dimensional.from_xyz_quaternion(
             pos_x=1,
             pos_y=self.carry_side,
             pos_z=self.table_surface_height + self.carry_height,
@@ -191,7 +191,7 @@ class PouringSetup:
                     parent=left_tool_frame,
                     child=cup_body,
                     name=PrefixedName(f"l_gripper_T_{name}"),
-                    parent_T_connection_expression=HomogeneousTransformationMatrix.from_xyz_rpy(
+                    parent_T_connection_expression=HomogeneousTransformationMatrix3Dimensional.from_xyz_rpy(
                         roll=-math.pi / 2.0, y=self.bottom_grasp
                     ),
                 )
@@ -216,7 +216,7 @@ class PouringSetup:
                     parent=world.root,
                     child=cup_body,
                     name=PrefixedName("table_T_receiving_cup"),
-                    parent_T_connection_expression=HomogeneousTransformationMatrix.from_xyz_rpy(
+                    parent_T_connection_expression=HomogeneousTransformationMatrix3Dimensional.from_xyz_rpy(
                         1.0, 0.1, self.table_surface_height
                     ),
                 )
@@ -276,7 +276,7 @@ def tracy_pouring_world(
                 parent=world.root,
                 child=table_cup_body,
                 name=PrefixedName("table_T_table_cup"),
-                parent_T_connection_expression=HomogeneousTransformationMatrix.from_xyz_rpy(
+                parent_T_connection_expression=HomogeneousTransformationMatrix3Dimensional.from_xyz_rpy(
                     0.5, 0.0, pouring_setup.table_surface_height
                 ),
             )
@@ -410,8 +410,8 @@ class TransferMotion:
         )
         keep_plane = AlignPlanes(
             kinematic_chain=KinematicChain(root=world.root, tip=left_tool_frame),
-            reference_normal=Vector3.X(reference_frame=world.root),
-            tip_normal=Vector3.Z(reference_frame=left_tool_frame),
+            reference_normal=Vector3Dimensional.X(reference_frame=world.root),
+            tip_normal=Vector3Dimensional.Z(reference_frame=left_tool_frame),
         )
         motion = Parallel(
             nodes=[transfer_task, aiming_task, clearance_task, keep_plane]

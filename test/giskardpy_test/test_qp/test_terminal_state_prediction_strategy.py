@@ -18,7 +18,7 @@ from giskardpy.qp.terminal_state_prediction_strategy import (
     TerminalStatePredictionConstraint,
     TerminalStatePredictionStrategy,
 )
-from krrood_spatial_math.spatial_types import Vector3
+from krrood_spatial_math.spatial_types import Vector3Dimensional
 from semantic_digital_twin.datastructures.joint_state import JointState
 from semantic_digital_twin.datastructures.prefixed_name import PrefixedName
 from semantic_digital_twin.physics.equations.pouring_equations import (
@@ -44,7 +44,7 @@ def _prismatic_connection(*, world: World, name: str) -> ScrewAxisConnection:
             parent=world.root,
             child=body,
             screw_axis=ScrewAxisConnection.create_prismatic_screw_axis(
-                axis=Vector3.X()
+                axis=Vector3Dimensional.X()
             ),
         )
         world.add_connection(connection)

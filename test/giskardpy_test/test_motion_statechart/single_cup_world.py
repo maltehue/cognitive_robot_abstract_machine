@@ -7,7 +7,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from krrood_spatial_math.spatial_types import Vector3
+from krrood_spatial_math.spatial_types import Vector3Dimensional
 from semantic_digital_twin.datastructures.joint_state import JointState
 from semantic_digital_twin.datastructures.prefixed_name import PrefixedName
 from semantic_digital_twin.semantic_annotations.mixins import HasFillLevel
@@ -37,7 +37,7 @@ class PourableContainer(HasFillLevel):
     def parent_connection_specification(
         cls,
         *,
-        axis: Vector3 | None = None,
+        axis: Vector3Dimensional | None = None,
         dof_limits: DegreeOfFreedomLimits | None = None,
     ) -> ScrewAxisConnectionSpecification:
         """
@@ -47,7 +47,7 @@ class PourableContainer(HasFillLevel):
         """
         return ScrewAxisConnectionSpecification(
             screw_axis=ScrewAxisConnection.create_revolute_screw_axis(
-                axis=axis if axis is not None else Vector3.Z()
+                axis=axis if axis is not None else Vector3Dimensional.Z()
             ),
             dof_limits=dof_limits,
         )
@@ -76,7 +76,7 @@ def build_single_cup_world(
             name="cup",
             world=world,
             parent_connection_specification=PourableContainer.parent_connection_specification(
-                axis=Vector3(0, 1, 0),
+                axis=Vector3Dimensional(0, 1, 0),
                 dof_limits=DegreeOfFreedomLimits(
                     lower=DerivativeMap(position=0.0, velocity=-2.0),
                     upper=DerivativeMap(position=math.pi / 2, velocity=2.0),

@@ -17,7 +17,7 @@ from krrood.symbolic_math.symbolic_math import (
     Scalar,
     VariableParameters,
 )
-from krrood_spatial_math.spatial_types import Point3, Vector3
+from krrood_spatial_math.spatial_types import Point3Dimensional, Vector3Dimensional
 from semantic_digital_twin.semantic_annotations.pouring_stream import PouringStream
 from semantic_digital_twin.semantic_annotations.mixins import HasFillLevel
 from semantic_digital_twin.world_description.fill_level_connection import (
@@ -400,7 +400,7 @@ class PourStreamTask(Task, ABC):
         """
         return self.stream.source
 
-    def landing_point(self) -> Point3:
+    def landing_point(self) -> Point3Dimensional:
         """
         :return: Where the stream lands on the receiver's opening plane, thrown at the
             source's current exit speed.
@@ -468,7 +468,7 @@ class KeepProjectileInReceiver(
                 ),
             ]
         )
-        artifacts.error = receiver_opening.euclidean_distance(landing_point)
+        artifacts.error = receiver_opening.euclidean_distance(other=landing_point)
         return artifacts
 
 
@@ -519,7 +519,7 @@ class KeepSourceRimAboveReceiverRim(
         artifacts = MotionNodeArtifacts()
         source_lip = self.source.substance_exit_point()
         receiver_rim = self.receiver.opening_point()
-        clearance = (source_lip - receiver_rim) @ Vector3.Z()
+        clearance = (source_lip - receiver_rim) @ Vector3Dimensional.Z()
         artifacts.constraints.add_inequality_constraint(
             cruise_velocity=self.cruise_velocity,
             velocity_scale=self.cruise_velocity,
