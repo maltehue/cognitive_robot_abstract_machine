@@ -51,7 +51,11 @@ class TracyTester(GiskardTester):
     def setup_giskard(self) -> Giskard:
         return Giskard(
             world_source=WorldSpecification(
-                robots=[RobotSpecification.specify_real_robot(Tracy)]
+                robots=[
+                    RobotSpecification.specify_real_robot(
+                        semantic_annotation_type=Tracy
+                    )
+                ]
             ),
             robot_interface_config=StandAloneRobotInterfaceConfig(),
             server_config=GiskardServerConfig(),
@@ -92,23 +96,31 @@ def tracy_in_pouring_pose(robot: TracyTester, tracy_world_copy: World) -> TracyT
     """
     pouring_setup = PouringSetup()
     local_world = tracy_world_copy
-    [tracy] = local_world.get_semantic_annotations_by_type(Tracy)
+    [tracy] = local_world.get_semantic_annotations_by_type(
+        semantic_annotation_type=Tracy
+    )
     for arm in (tracy.left_arm, tracy.right_arm):
-        arm.get_joint_state_by_type(StaticJointState.PARK).apply_to(local_world)
+        arm.get_joint_state_by_type(state_type=StaticJointState.PARK).apply_to(
+            world=local_world
+        )
     pouring_setup.move_left_tool_upright(
         world=local_world,
-        left_tool_frame=local_world.get_body_by_name("l_gripper_tool_frame"),
+        left_tool_frame=local_world.get_body_by_name(name="l_gripper_tool_frame"),
     )
     pouring_setup.pre_tilt_left_wrist(world=local_world)
     start_configuration = {
-        robot.api.world.get_connection_by_name(connection.name): connection.position
-        for connection in local_world.get_connections_by_type(ActiveConnection)
+        robot.api.world.get_connection_by_name(
+            name=connection.name
+        ): connection.position
+        for connection in local_world.get_connections_by_type(
+            connection_type=ActiveConnection
+        )
         if connection.active_dofs
     }
     _execute_on_the_server(
         robot=robot,
         node=SetSeedConfiguration(
-            seed_configuration=JointState.from_mapping(start_configuration)
+            seed_configuration=JointState.from_mapping(mapping=start_configuration)
         ),
     )
     return robot
@@ -127,7 +139,7 @@ def test_a_cup_the_client_filled_pours_to_its_goal_on_the_server(
     robot = tracy_in_pouring_pose
     pouring_setup = PouringSetup()
     world = robot.api.world
-    left_tool_frame = world.get_body_by_name("l_gripper_tool_frame")
+    left_tool_frame = world.get_body_by_name(name="l_gripper_tool_frame")
     cup = pouring_setup.grasp_cup(
         world=world, left_tool_frame=left_tool_frame, name="grasped_cup"
     )
@@ -142,7 +154,7 @@ def test_a_cup_the_client_filled_pours_to_its_goal_on_the_server(
         robot=robot, node=Parallel(nodes=[pouring_task, keep_position])
     )
 
-    server_cup = robot.world.get_semantic_annotation_by_id(cup.id)
+    server_cup = robot.world.get_semantic_annotation_by_id(entity_id=cup.id)
     assert server_cup.fill_level == pytest.approx(
         pouring_task.goal_value, abs=pouring_task.fill_level_tolerance
     )
@@ -159,7 +171,7 @@ def test_a_transfer_the_client_coupled_fills_the_receiver_on_the_server(
     robot = tracy_in_pouring_pose
     pouring_setup = PouringSetup()
     world = robot.api.world
-    left_tool_frame = world.get_body_by_name("l_gripper_tool_frame")
+    left_tool_frame = world.get_body_by_name(name="l_gripper_tool_frame")
     source_cup = pouring_setup.grasp_cup(
         world=world, left_tool_frame=left_tool_frame, name="source_cup"
     )
@@ -175,8 +187,10 @@ def test_a_transfer_the_client_coupled_fills_the_receiver_on_the_server(
     robot.api.execute()
     robot.wait_for_cycles()
 
-    server_source = robot.world.get_semantic_annotation_by_id(source_cup.id)
-    server_receiver = robot.world.get_semantic_annotation_by_id(receiving_cup.id)
+    server_source = robot.world.get_semantic_annotation_by_id(entity_id=source_cup.id)
+    server_receiver = robot.world.get_semantic_annotation_by_id(
+        entity_id=receiving_cup.id
+    )
     tolerance = transfer.transfer_task.fill_level_tolerance
     assert server_receiver.poured_from() is server_source
     assert server_receiver.fill_level == pytest.approx(

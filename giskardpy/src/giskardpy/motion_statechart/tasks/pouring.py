@@ -333,7 +333,7 @@ class FillByTransferTask(TerminalFillConstraintTask):
                 velocity=connection.symbolic_fill_velocity(),
             )
             for connection in self.context.world.get_connections_by_type(
-                FillLevelConnection
+                connection_type=FillLevelConnection
             )
             if connection is not self.fill_connection
             and connection.fill_dof.variables.position.id in rate_variables

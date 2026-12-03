@@ -70,7 +70,7 @@ def build_single_cup_world(
     """
     world = World()
     with world.modify_world():
-        world.add_body(Body(name=PrefixedName("map")))
+        world.add_body(body=Body(name=PrefixedName(name="map")))
     with world.modify_world():
         cup = PourableContainer.create_with_new_body_in_world(
             name="cup",
@@ -82,11 +82,13 @@ def build_single_cup_world(
                     upper=DerivativeMap(position=math.pi / 2, velocity=2.0),
                 ),
             ),
-            scale=Scale(0.4, 0.4, 1.0),
+            scale=Scale(x=0.4, y=0.4, z=1.0),
         )
     cup.initialize_fill_level(
         initial_fill=1.0,
         outflow_rate_constant=outflow_rate_constant,
     )
-    JointState.from_mapping({cup.root.parent_connection: initial_tilt}).apply_to(world)
+    JointState.from_mapping(
+        mapping={cup.root.parent_connection: initial_tilt}
+    ).apply_to(world=world)
     return world, cup

@@ -37,8 +37,8 @@ def _prismatic_connection(*, world: World, name: str) -> ScrewAxisConnection:
     :return: A new prismatic connection below the world's root.
     """
     with world.modify_world():
-        body = Body(name=PrefixedName(name))
-        world.add_body(body)
+        body = Body(name=PrefixedName(name=name))
+        world.add_body(body=body)
         connection = ScrewAxisConnection.create_with_dofs(
             world=world,
             parent=world.root,
@@ -47,7 +47,7 @@ def _prismatic_connection(*, world: World, name: str) -> ScrewAxisConnection:
                 axis=Vector3Dimensional.X()
             ),
         )
-        world.add_connection(connection)
+        world.add_connection(connection=connection)
     return connection
 
 
@@ -186,12 +186,12 @@ def linear_state_rate_setup() -> LinearStateRateSetup:
     state_position = 0.5
     world = World()
     with world.modify_world():
-        world.add_body(Body(name=PrefixedName("map")))
+        world.add_body(body=Body(name=PrefixedName(name="map")))
     joint_connection = _prismatic_connection(world=world, name="joint_body")
     state_connection = _prismatic_connection(world=world, name="state_body")
     JointState.from_mapping(
-        {joint_connection: joint_position, state_connection: state_position}
-    ).apply_to(world)
+        mapping={joint_connection: joint_position, state_connection: state_position}
+    ).apply_to(world=world)
     return LinearStateRateSetup(
         world=world,
         joint_degree_of_freedom=joint_connection.dof,
@@ -740,8 +740,8 @@ def fed_receiver_setup(
     source_connection = _prismatic_connection(
         world=linear_state_rate_setup.world, name="source_body"
     )
-    JointState.from_mapping({source_connection: source_position}).apply_to(
-        linear_state_rate_setup.world
+    JointState.from_mapping(mapping={source_connection: source_position}).apply_to(
+        world=linear_state_rate_setup.world
     )
     return FedReceiverSetup(
         joint_and_receiver=linear_state_rate_setup,

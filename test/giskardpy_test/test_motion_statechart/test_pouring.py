@@ -71,7 +71,7 @@ class PouringSetup:
     The mesh of the Jeroen cup the robot pours with.
     """
 
-    cup_mesh_scale: Scale = field(default_factory=lambda: Scale(1, 1, 1))
+    cup_mesh_scale: Scale = field(default_factory=lambda: Scale(x=1, y=1, z=1))
     """
     Scale of the Jeroen cup mesh.
     """
@@ -140,7 +140,8 @@ class PouringSetup:
             scale=self.cup_mesh_scale,
         )
         return Body.from_shape_collection(
-            shape_collection=ShapeCollection([mesh]), name=PrefixedName(name)
+            shape_collection=ShapeCollection(shapes=[mesh]),
+            name=PrefixedName(name=name),
         )
 
     def move_left_tool_upright(self, *, world: World, left_tool_frame: Body) -> None:
@@ -184,21 +185,21 @@ class PouringSetup:
         """
         cup_body = self.cup_body(name=name)
         with world.modify_world():
-            world.add_body(cup_body)
+            world.add_body(body=cup_body)
             world.add_connection(
-                FixedConnection.create_with_dofs(
+                connection=FixedConnection.create_with_dofs(
                     world=world,
                     parent=left_tool_frame,
                     child=cup_body,
-                    name=PrefixedName(f"l_gripper_T_{name}"),
+                    name=PrefixedName(name=f"l_gripper_T_{name}"),
                     parent_T_connection_expression=HomogeneousTransformationMatrix3Dimensional.from_xyz_rpy(
                         roll=-math.pi / 2.0, y=self.bottom_grasp
                     ),
                 )
             )
-        cup = PourableContainer(name=PrefixedName(name), root=cup_body)
+        cup = PourableContainer(name=PrefixedName(name=name), root=cup_body)
         with world.modify_world():
-            world.add_semantic_annotation(cup)
+            world.add_semantic_annotation(semantic_annotation=cup)
         cup.initialize_fill_level(initial_fill=1.0, outflow_rate_constant=1.0)
         return cup
 
@@ -209,21 +210,21 @@ class PouringSetup:
         """
         cup_body = self.cup_body(name="receiving_cup")
         with world.modify_world():
-            world.add_body(cup_body)
+            world.add_body(body=cup_body)
             world.add_connection(
-                Connection6DoF.create_with_dofs(
+                connection=Connection6DoF.create_with_dofs(
                     world=world,
                     parent=world.root,
                     child=cup_body,
-                    name=PrefixedName("table_T_receiving_cup"),
+                    name=PrefixedName(name="table_T_receiving_cup"),
                     parent_T_connection_expression=HomogeneousTransformationMatrix3Dimensional.from_xyz_rpy(
                         1.0, 0.1, self.table_surface_height
                     ),
                 )
             )
-        cup = PourableContainer(name=PrefixedName("receiving_cup"), root=cup_body)
+        cup = PourableContainer(name=PrefixedName(name="receiving_cup"), root=cup_body)
         with world.modify_world():
-            world.add_semantic_annotation(cup)
+            world.add_semantic_annotation(semantic_annotation=cup)
         cup.initialize_fill_level(initial_fill=0.0, outflow_rate_constant=1.0)
         return cup
 
@@ -233,10 +234,10 @@ class PouringSetup:
 
         :param world: The world holding Tracy.
         """
-        left_wrist_joint = world.get_connection_by_name("left_wrist_3_joint")
+        left_wrist_joint = world.get_connection_by_name(name="left_wrist_3_joint")
         JointState.from_mapping(
-            {left_wrist_joint: left_wrist_joint.position + self.pre_tilt}
-        ).apply_to(world)
+            mapping={left_wrist_joint: left_wrist_joint.position + self.pre_tilt}
+        ).apply_to(world=world)
 
 
 @pytest.fixture
@@ -263,19 +264,23 @@ def tracy_pouring_world(
     Tracy world with both arms in park position and a Jeroen cup on the table.
     """
     world = tracy_world_copy
-    [tracy] = world.get_semantic_annotations_by_type(Tracy)
+    [tracy] = world.get_semantic_annotations_by_type(semantic_annotation_type=Tracy)
 
-    tracy.left_arm.get_joint_state_by_type(StaticJointState.PARK).apply_to(world)
-    tracy.right_arm.get_joint_state_by_type(StaticJointState.PARK).apply_to(world)
+    tracy.left_arm.get_joint_state_by_type(state_type=StaticJointState.PARK).apply_to(
+        world=world
+    )
+    tracy.right_arm.get_joint_state_by_type(state_type=StaticJointState.PARK).apply_to(
+        world=world
+    )
 
     table_cup_body = pouring_setup.cup_body(name="table_cup")
     with world.modify_world():
         world.add_connection(
-            Connection6DoF.create_with_dofs(
+            connection=Connection6DoF.create_with_dofs(
                 world=world,
                 parent=world.root,
                 child=table_cup_body,
-                name=PrefixedName("table_T_table_cup"),
+                name=PrefixedName(name="table_T_table_cup"),
                 parent_T_connection_expression=HomogeneousTransformationMatrix3Dimensional.from_xyz_rpy(
                     0.5, 0.0, pouring_setup.table_surface_height
                 ),
@@ -296,7 +301,7 @@ def tracy_transfer_world(
     :returns:``(world, source_cup, receiving_cup, left_tool_frame)``
     """
     world, _tracy = tracy_pouring_world
-    left_tool_frame = world.get_body_by_name("l_gripper_tool_frame")
+    left_tool_frame = world.get_body_by_name(name="l_gripper_tool_frame")
     pouring_setup.move_left_tool_upright(world=world, left_tool_frame=left_tool_frame)
     source_cup = pouring_setup.grasp_cup(
         world=world, left_tool_frame=left_tool_frame, name="source_cup"
@@ -756,7 +761,7 @@ class TestFillRowLeavesPlacementToTheOtherTasks:
         receiver_height = receiving_cup.root.parent_connection.z.variables.position
         receiver_offset = receiving_cup.root.parent_connection.x.variables.position
         tilt_joint = world.get_connection_by_name(
-            "left_wrist_3_joint"
+            name="left_wrist_3_joint"
         ).dof.variables.position
         add_to_statechart_with_motion_control(transfer_task, world)
 
