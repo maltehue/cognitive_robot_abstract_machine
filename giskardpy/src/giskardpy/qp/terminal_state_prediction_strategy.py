@@ -1,9 +1,9 @@
-"""
+r"""
 Terminal-state prediction constraint and its enforcement strategy for linearized MPC.
 
-Each constraint becomes one equality row that drives the value a scalar state ``ẋ = f(x, q)``
-is predicted to reach at the end of a prediction window toward a goal, linear in the joint
-velocities.
+Each constraint becomes one equality row that drives the value a scalar state
+:math:`\dot{x} = f(x, q)` is predicted to reach at the end of a prediction window toward
+a goal, linear in the joint velocities.
 """
 
 from __future__ import annotations
@@ -26,23 +26,29 @@ if TYPE_CHECKING:
 
 @dataclass(kw_only=True)
 class LinearizedScalarStateModel:
-    """
-    Discrete-time linearization ``x_{k+1} = λ·x_k + c + dt·a·δu_k`` of a first-order scalar
-    ODE at the current operating point, with ``λ = 1 + dt·(∂f/∂x)``. Control is commanded
-    during the control horizon only; the joints rest for the remaining predicted steps.
+    r"""
+    Discrete-time linearization of a scalar ODE at the current operating point:
+
+    .. math::
+
+        x_{k+1} = \lambda x_k + c + \Delta t \, a \, \delta u_k,
+        \qquad \lambda = 1 + \Delta t \, \frac{\partial f}{\partial x}
+
+    Control is commanded during the control horizon only; the joints rest for the
+    remaining predicted steps.
     """
 
     state_value: Scalar
-    """
-    Current state value x₀ (passive DOF position).
+    r"""
+    Current state value :math:`x_0` (passive DOF position).
     """
 
     state_velocity: Scalar
-    """Current ODE rate f₀ = f(x₀, q₀)."""
+    r"""Current ODE rate :math:`f_0 = f(x_0, q_0)`."""
 
     state_sensitivity: Scalar
-    """
-    Partial derivative ∂f/∂x at the operating point.
+    r"""
+    Partial derivative :math:`\partial f / \partial x` at the operating point.
     """
 
     time_step: float
@@ -62,7 +68,8 @@ class LinearizedScalarStateModel:
 
     @property
     def decay(self) -> Scalar:
-        """Linearized state decay factor ``λ = 1 + dt·(∂f/∂x)``."""
+        r"""Linearized state decay factor :math:`\lambda = 1 + \Delta t \, \partial f /
+        \partial x`."""
         return sm.Scalar(1.0) + sm.Scalar(self.time_step) * self.state_sensitivity
 
     def free_response(self) -> Scalar:
@@ -78,9 +85,9 @@ class LinearizedScalarStateModel:
 
     def lookahead_weights(self) -> list[Scalar]:
         """
-        :return: The geometric weight ``G_{N-2-i}`` of each velocity block ``i``, earliest
-            first: the sensitivity of the terminal state to that block's control. A block
-            no state step follows has weight zero.
+        :return: The geometric weight :math:`G_{N-2-i}` of each velocity block ``i``,
+            earliest first: the sensitivity of the terminal state to that block's
+            control. A block no state step follows has weight zero.
         """
         return [
             self._decay_series(highest_power=self.prediction_steps - 2 - block)
@@ -131,10 +138,11 @@ class LinearizedScalarStateModel:
         ]
 
     def _decay_series(self, *, highest_power: int) -> Scalar:
-        """
+        r"""
         :param highest_power: Highest power of the decay, inclusive; a negative value
             gives the empty sum zero.
-        :return: Symbolic ``1 + λ + λ² + … + λ^highest_power``.
+        :return: Symbolic :math:`1 + \lambda + \lambda^2 + \dots + \lambda^n`, with
+            :math:`n` the ``highest_power``.
         """
         power = sm.Scalar(1.0)
         total = sm.Scalar(0.0)
@@ -144,9 +152,9 @@ class LinearizedScalarStateModel:
         return total
 
     def _decay_power(self, *, exponent: int) -> Scalar:
-        """
+        r"""
         :param exponent: Non-negative integer exponent.
-        :return: Symbolic ``λ^exponent``.
+        :return: Symbolic :math:`\lambda^n`, with :math:`n` the ``exponent``.
         """
         result = sm.Scalar(1.0)
         for _ in range(exponent):
@@ -174,10 +182,15 @@ class CoupledState:
 
 @dataclass(kw_only=True)
 class LinearizedCoupledFreeResponse:
-    """
+    r"""
     Held-joint terminal value of a state together with the passive states its rate depends
-    on, from their joint ODE ``x_{k+1} = (I + dt·J)·x_k + dt·(f₀ − J·x₀)`` linearized at the
-    current operating point.
+    on, from their joint ODE linearized at the current operating point:
+
+    .. math::
+
+        x_{k+1} = (I + \Delta t \, J) \, x_k + \Delta t \, (f_0 - J x_0)
+
+    with :math:`J` the jacobian of the rates with respect to the states.
     """
 
     state_variables: list[FloatVariable]
@@ -223,18 +236,18 @@ class LinearizedCoupledFreeResponse:
 
 @dataclass(kw_only=True)
 class TerminalStatePredictionConstraint(GiskardEqualityConstraint):
-    """
+    r"""
     Equality constraint on the value a scalar state is predicted to reach at the end of
     a prediction window.
 
-    Its ``expression`` is the state rate ``f(x₀, q₀)`` the
+    Its ``expression`` is the state rate :math:`f(x_0, q_0)` the
     :class:`TerminalStatePredictionStrategy` linearizes.
     """
 
     state_variable: FloatVariable
-    """
-    Symbolic current state x₀, the position variable of a passive degree of freedom; the
-    rate is differentiated with respect to it.
+    r"""
+    Symbolic current state :math:`x_0`, the position variable of a passive degree of
+    freedom; the rate is differentiated with respect to it.
     """
 
     goal_value: float
@@ -261,9 +274,9 @@ class TerminalStatePredictionConstraint(GiskardEqualityConstraint):
     """
 
     bound: Scalar = field(default_factory=lambda: sm.Scalar(0.0))
-    """
-    Unused inherited equality bound; the strategy computes the terminal bound ``goal −
-    x_free`` instead.
+    r"""
+    Unused inherited equality bound; the strategy computes the terminal bound
+    :math:`x_\mathrm{goal} - x_\mathrm{free}` instead.
     """
 
     def prediction_steps(self, *, config: QPControllerConfig) -> int:
@@ -351,10 +364,11 @@ class TerminalStatePredictionRow:
         return self.config.control_time_step.total_seconds() * self.prediction_steps
 
     def matrix(self, *, position_variables: Vector, jerk_columns: int) -> Matrix:
-        """
+        r"""
         :param position_variables: The joint position variables of the velocity columns.
         :param jerk_columns: Number of jerk columns, padded with zeros.
-        :return: The row: ``dt·∂f/∂q`` per velocity block, scaled by the block's
+        :return: The row: :math:`\Delta t \, \partial f / \partial q` per velocity
+            block, scaled by the block's
             :meth:`LinearizedScalarStateModel.normalized_lookahead_weights` lookahead
             weight.
         """
@@ -371,10 +385,11 @@ class TerminalStatePredictionRow:
         )
 
     def bound(self) -> Scalar:
-        """
-        :return: The terminal prediction error ``goal − x_free``, capped to what the
-            cruise velocity reaches within the window; undoing the state's own change
-            ``x_free − x₀`` is capped by the stopping velocity instead.
+        r"""
+        :return: The terminal prediction error :math:`x_\mathrm{goal} -
+            x_\mathrm{free}`, capped to what the cruise velocity reaches within the
+            window; undoing the state's own change :math:`x_\mathrm{free} - x_0` is
+            capped by the stopping velocity instead.
         """
         free_response = self.constraint.predicted_value(config=self.config)
         error = sm.Scalar(self.constraint.goal_value) - free_response
@@ -414,12 +429,12 @@ class TerminalStatePredictionRow:
 
 @dataclass(kw_only=True)
 class TerminalStatePredictionStrategy(IntegralStrategy):
-    """
+    r"""
     Enforces each terminal-state constraint of its block by its own
     :class:`TerminalStatePredictionRow`.
 
-    Where the control sensitivity ``∂f/∂q`` vanishes the row vanishes and the state
-    evolves on its own.
+    Where the control sensitivity :math:`\partial f / \partial q` vanishes the row
+    vanishes and the state evolves on its own.
     """
 
     @cached_property

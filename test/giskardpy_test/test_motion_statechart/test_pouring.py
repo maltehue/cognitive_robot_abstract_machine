@@ -218,7 +218,7 @@ class PouringSetup:
                     child=cup_body,
                     name=PrefixedName(name="table_T_receiving_cup"),
                     parent_T_connection_expression=HomogeneousTransformationMatrix3Dimensional.from_xyz_rpy(
-                        1.0, 0.1, self.table_surface_height
+                        x=1.0, y=0.1, z=self.table_surface_height
                     ),
                 )
             )
@@ -282,7 +282,7 @@ def tracy_pouring_world(
                 child=table_cup_body,
                 name=PrefixedName(name="table_T_table_cup"),
                 parent_T_connection_expression=HomogeneousTransformationMatrix3Dimensional.from_xyz_rpy(
-                    0.5, 0.0, pouring_setup.table_surface_height
+                    x=0.5, y=0.0, z=pouring_setup.table_surface_height
                 ),
             )
         )
@@ -409,7 +409,6 @@ class TransferMotion:
         )
         clearance_task = KeepSourceRimAboveReceiverRim(
             receiver=receiving_cup,
-            source=source_cup,
             minimum_clearance=minimum_clearance,
             clearance_band=clearance_band,
         )

@@ -1,4 +1,4 @@
-"""Tasks that pour liquid from a held container, or fill one container from
+"""Tasks that pour a substance from a held container, or fill one container from
 another."""
 
 from __future__ import annotations
@@ -43,6 +43,58 @@ from giskardpy.motion_statechart.tasks.exceptions import (
 )
 from giskardpy.motion_statechart.weights import DefaultWeights
 from giskardpy.qp.terminal_state_prediction_strategy import CoupledState
+
+# %% pour stream
+
+
+class StreamDebugValue(StrEnum):
+    """The points of the poured stream a task exposes as debug expressions,
+    each named after the task and this value."""
+
+    EXIT_POINT = "exit"
+    """Where the stream leaves the source."""
+
+    LANDING_POINT = "landing"
+    """Where the stream lands on the receiver's opening plane."""
+
+
+@dataclass(eq=False, repr=False, kw_only=True)
+class PourStreamTask(Task, ABC):
+    """A task on the stream pouring into a receiver, which leaves the source at its
+    exit point and lands on the receiver's opening plane."""
+
+    receiver: HasFillLevel
+    """The container poured into."""
+
+    @property
+    def stream(self) -> PouringStream:
+        """
+        The stream pouring into :attr:`receiver`.
+
+        :raises MissingSourceError: if no container pours into the receiver.
+        """
+        stream = self.receiver.incoming_stream()
+        if stream is None:
+            raise MissingSourceError(node=self)
+        return stream
+
+    @property
+    def source(self) -> HasFillLevel:
+        """
+        The container pouring into :attr:`receiver`.
+
+        :raises MissingSourceError: if no container pours into the receiver.
+        """
+        return self.stream.source
+
+    def landing_point(self) -> Point3Dimensional:
+        """
+        :return: Where the stream lands on the receiver's opening plane, thrown at the
+            source's current exit speed.
+        :raises MissingSourceError: if no container pours into the receiver.
+        """
+        return self.stream.landing_point()
+
 
 # %% fill level
 
@@ -237,7 +289,7 @@ class PouringTask(TerminalFillConstraintTask):
 
 
 @dataclass(eq=False, repr=False, kw_only=True)
-class FillByTransferTask(TerminalFillConstraintTask):
+class FillByTransferTask(TerminalFillConstraintTask, PourStreamTask):
     """Fills a receiver by tilting a separate source container.
 
     The transfer gate scales the predicted fill but is read once per
@@ -246,9 +298,6 @@ class FillByTransferTask(TerminalFillConstraintTask):
     :class:`KeepProjectileInReceiver` and
     :class:`KeepSourceRimAboveReceiverRim`.
     """
-
-    receiver: HasFillLevel
-    """The container whose fill level is driven up to :attr:`goal_value`."""
 
     couple_source_fill: bool = True
     """Whether the prediction lets the source's fill level drain along with the
@@ -271,25 +320,11 @@ class FillByTransferTask(TerminalFillConstraintTask):
             expression=self._gate_value
         )
 
-    @property
-    def source(self) -> HasFillLevel:
-        """
-        The container pouring into :attr:`receiver`.
-
-        :raises MissingSourceError: if no container pours into the receiver.
-        """
-        source = self.receiver.poured_from()
-        if source is None:
-            raise MissingSourceError(node=self)
-        return source
-
     def _resolve_fill_connection(self) -> FillLevelConnection:
         """
         :raises MissingSourceError: if no container pours into the receiver.
         """
-        if self.receiver.poured_from() is None:
-            raise MissingSourceError(node=self)
-        return self.receiver.fill_connection
+        return self.stream.receiver.fill_connection
 
     def build_artifacts(self) -> MotionNodeArtifacts:
         """
@@ -303,10 +338,7 @@ class FillByTransferTask(TerminalFillConstraintTask):
         """
         Compile the receiver's transfer gate and read its current value.
         """
-        stream = self.receiver.incoming_stream()
-        if stream is None:
-            raise MissingSourceError(node=self)
-        self._compiled_gate = self._compile_against_state(expression=stream.gate())
+        self._compiled_gate = self._compile_against_state(expression=self.stream.gate())
         self._read_gate()
 
     def _fill_velocity(self) -> Scalar:
@@ -318,25 +350,17 @@ class FillByTransferTask(TerminalFillConstraintTask):
 
     def _coupled_states(self) -> list[CoupledState]:
         """
-        :return: The fill levels of the containers feeding the receiver, each changing by
-            its own fill equations, so a source that empties is not predicted to pour on
-            at its current rate.
+        :return: The source's fill level, changing by its own fill equation, so a
+            source that empties is not predicted to pour on at its current rate.
         """
         if not self.couple_source_fill:
             return []
-        rate_variables = {
-            variable.id for variable in self.fill_velocity_expression.free_variables()
-        }
+        source_connection = self.source.fill_connection
         return [
             CoupledState(
-                variable=connection.fill_dof.variables.position,
-                velocity=connection.symbolic_fill_velocity(),
+                variable=source_connection.fill_dof.variables.position,
+                velocity=source_connection.symbolic_fill_velocity(),
             )
-            for connection in self.context.world.get_connections_by_type(
-                connection_type=FillLevelConnection
-            )
-            if connection is not self.fill_connection
-            and connection.fill_dof.variables.position.id in rate_variables
         ]
 
     def _read_gate(self) -> None:
@@ -357,56 +381,7 @@ class FillByTransferTask(TerminalFillConstraintTask):
         return fill_level >= self.goal_value - self.fill_level_tolerance
 
 
-# %% pour stream
-
-
-class StreamDebugValue(StrEnum):
-    """The points of the poured stream a task exposes as debug expressions,
-    each named after the task and this value."""
-
-    EXIT_POINT = "exit"
-    """Where the stream leaves the source."""
-
-    LANDING_POINT = "landing"
-    """Where the stream lands on the receiver's opening plane."""
-
-
-@dataclass(eq=False, repr=False, kw_only=True)
-class PourStreamTask(Task, ABC):
-    """A task on the stream pouring into a receiver, which leaves the source at its
-    exit point and lands on the receiver's opening plane."""
-
-    receiver: HasFillLevel
-    """The container poured into."""
-
-    @property
-    def stream(self) -> PouringStream:
-        """
-        The stream pouring into :attr:`receiver`.
-
-        :raises MissingSourceError: if no container pours into the receiver.
-        """
-        stream = self.receiver.incoming_stream()
-        if stream is None:
-            raise MissingSourceError(node=self)
-        return stream
-
-    @property
-    def source(self) -> HasFillLevel:
-        """
-        The container pouring into :attr:`receiver`.
-
-        :raises MissingSourceError: if no container pours into the receiver.
-        """
-        return self.stream.source
-
-    def landing_point(self) -> Point3Dimensional:
-        """
-        :return: Where the stream lands on the receiver's opening plane, thrown at the
-            source's current exit speed.
-        :raises MissingSourceError: if no container pours into the receiver.
-        """
-        return self.stream.landing_point()
+# %% placing the source over the receiver
 
 
 @dataclass(eq=False, repr=False, kw_only=True)
@@ -474,16 +449,10 @@ class KeepProjectileInReceiver(
 
 @dataclass(eq=False, repr=False, kw_only=True)
 class KeepSourceRimAboveReceiverRim(
-    Task, HasWeightParameter, HasCruiseVelocityParameter
+    PourStreamTask, HasWeightParameter, HasCruiseVelocityParameter
 ):
-    """Keeps the source's lip, taken from the live forward kinematics, within a
-    clearance band above the receiver's rim."""
-
-    receiver: HasFillLevel
-    """The container whose rim the source's lip must stay above."""
-
-    source: HasFillLevel
-    """The container poured from, whose lip must stay above the receiver's rim."""
+    """Keeps the lip of the source pouring into the receiver, taken from the live
+    forward kinematics, within a clearance band above the receiver's rim."""
 
     minimum_clearance: float = 0.07
     """Lower end of the clearance band, in metres; must be positive, as the
